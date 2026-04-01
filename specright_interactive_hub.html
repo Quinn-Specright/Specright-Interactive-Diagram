@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specright — The Specification Data Hub</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0a0a0a;color:#f0f0f0;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:32px 16px 48px}
+  h1{font-size:13px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#4ade80;margin-bottom:4px;text-align:center}
+  .sub{font-size:12px;color:#6b7280;margin-bottom:36px;text-align:center}
+  .canvas{position:relative;width:640px;height:580px;flex-shrink:0}
+  .spokes{position:absolute;inset:0;pointer-events:none}
+  .hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:148px;height:80px;border-radius:14px;background:#14532d;border:1.5px solid #22c55e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;z-index:10;box-shadow:0 0 32px #22c55e33}
+  .hub-title{font-size:15px;font-weight:700;color:#bbf7d0}
+  .hub-sub{font-size:10px;color:#86efac;text-align:center;line-height:1.4;padding:0 8px}
+  .spoke-node{position:absolute;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;transition:transform .15s,box-shadow .15s;padding:10px 12px;text-align:center;border:1px solid}
+  .spoke-node:hover{transform:scale(1.06);box-shadow:0 4px 24px rgba(0,0,0,.5)}
+  .spoke-node.active{transform:scale(1.06)}
+  .spoke-node .icon{font-size:18px;line-height:1}
+  .spoke-node .label{font-size:11px;font-weight:600;line-height:1.25}
+  .spoke-node .sublabel{font-size:9.5px;line-height:1.3;opacity:.75}
+  .c-purple{background:#1e1b4b;border-color:#818cf8;color:#c7d2fe}
+  .c-purple .label{color:#e0e7ff}
+  .c-purple.active{box-shadow:0 0 18px #818cf855}
+  .c-green2{background:#052e16;border-color:#4ade80;color:#bbf7d0}
+  .c-green2 .label{color:#dcfce7}
+  .c-green2.active{box-shadow:0 0 18px #4ade8055}
+  .c-coral{background:#2c0a0a;border-color:#f87171;color:#fecaca}
+  .c-coral .label{color:#fee2e2}
+  .c-coral.active{box-shadow:0 0 18px #f8717155}
+  .c-amber{background:#1c1002;border-color:#fbbf24;color:#fde68a}
+  .c-amber .label{color:#fef3c7}
+  .c-amber.active{box-shadow:0 0 18px #fbbf2455}
+  /* Panel */
+  .panel{width:640px;border-radius:14px;background:#111;border:1px solid #1f2937;padding:24px 28px;margin-top:24px;min-height:160px}
+  .panel-idle{display:flex;align-items:center;justify-content:center;color:#374151;font-size:13px;text-align:center;line-height:1.8;min-height:120px}
+  .panel-content{display:none}
+  .panel-content.active{display:block}
+  .panel-header{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .panel-icon{font-size:24px;flex-shrink:0}
+  .panel-title{font-size:17px;font-weight:700;color:#f9fafb}
+  .panel-badge{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px}
+  .badge-purple{background:#312e81;color:#c7d2fe}
+  .badge-green{background:#052e16;color:#bbf7d0}
+  .badge-coral{background:#450a0a;color:#fecaca}
+  .badge-amber{background:#292400;color:#fde68a}
+  .panel-body{font-size:13px;color:#d1d5db;line-height:1.75}
+  .panel-body strong{color:#f9fafb;font-weight:600}
+  .panel-body ul{padding-left:18px;margin:8px 0}
+  .panel-body ul li{margin-bottom:4px}
+  /* Case study cards */
+  .cs-row{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+  .cs-card{flex:1;min-width:180px;background:#1a1a1a;border:1px solid #1f2937;border-radius:10px;padding:14px 16px}
+  .cs-company{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;margin-bottom:6px}
+  .cs-quote{font-size:12px;color:#d1d5db;line-height:1.6;font-style:italic;margin-bottom:8px}
+  .cs-attr{font-size:10px;color:#4b5563;font-weight:500}
+  .cs-stat{display:inline-block;background:#111;border:1px solid #1f2937;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;color:#4ade80;margin-top:6px;margin-right:4px}
+  /* Stat row */
+  .stat-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .stat{background:#1a1a1a;border:1px solid #1f2937;border-radius:8px;padding:10px 14px;flex:1;min-width:120px}
+  .stat-num{font-size:20px;font-weight:700;color:#4ade80}
+  .stat-label{font-size:10px;color:#6b7280;margin-top:2px;line-height:1.4}
+  .hint{font-size:11px;color:#374151;text-align:center;margin-top:20px}
+  .cta-btn{display:inline-block;margin-top:20px;background:#166534;color:#bbf7d0;border:1px solid #22c55e;border-radius:8px;padding:10px 22px;font-size:13px;font-weight:600;text-decoration:none;letter-spacing:.02em;transition:background .15s}
+  .cta-btn:hover{background:#14532d}
+  .cta-wrap{text-align:center;margin-top:16px}
+</style>
+</head>
+<body>
+
+<h1>Specright</h1>
+<p class="sub">The Specification Data Management Hub — click any node to explore</p>
+
+<div class="canvas">
+  <svg class="spokes" viewBox="0 0 640 580" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+    <line x1="320" y1="250" x2="320" y2="172" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+    <line x1="296" y1="262" x2="196" y2="196" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+    <line x1="344" y1="262" x2="448" y2="196" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+    <line x1="246" y1="290" x2="148" y2="290" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+    <line x1="394" y1="290" x2="492" y2="290" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+    <line x1="296" y1="318" x2="196" y2="384" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+    <line x1="344" y1="318" x2="448" y2="384" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+    <line x1="320" y1="330" x2="320" y2="408" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 4" opacity=".4" marker-end="url(#arr)"/>
+  </svg>
+
+  <div class="hub">
+    <div class="hub-title">Specright SDM</div>
+    <div class="hub-sub">Single source of truth<br>for all specification data</div>
+  </div>
+
+  <div class="spoke-node c-purple" id="n-erp" style="width:130px;height:72px;left:255px;top:88px" onclick="show('erp','n-erp')">
+    <div class="icon">🏭</div>
+    <div class="label">ERP Systems</div>
+    <div class="sublabel">SAP · Oracle · NetSuite</div>
+  </div>
+
+  <div class="spoke-node c-purple" id="n-plm" style="width:130px;height:72px;left:104px;top:154px" onclick="show('plm','n-plm')">
+    <div class="icon">🔬</div>
+    <div class="label">PLM / New Product Dev</div>
+    <div class="sublabel">Formulas · BOMs · R&D</div>
+  </div>
+
+  <div class="spoke-node c-purple" id="n-bi" style="width:140px;height:72px;left:400px;top:154px" onclick="show('bi','n-bi')">
+    <div class="icon">📊</div>
+    <div class="label">Business Intelligence</div>
+    <div class="sublabel">Dashboards & reporting</div>
+  </div>
+
+  <div class="spoke-node c-green2" id="n-epr" style="width:132px;height:72px;left:12px;top:254px" onclick="show('epr','n-epr')">
+    <div class="icon">🌿</div>
+    <div class="label">Sustainability / EPR</div>
+    <div class="sublabel">Lorax EPI · Trayak</div>
+  </div>
+
+  <div class="spoke-node c-green2" id="n-compliance" style="width:132px;height:72px;left:492px;top:254px" onclick="show('compliance','n-compliance')">
+    <div class="icon">🧪</div>
+    <div class="label">Formulation & NFPs</div>
+    <div class="sublabel">R&D Workbench · AI</div>
+  </div>
+
+  <div class="spoke-node c-coral" id="n-supplier" style="width:132px;height:72px;left:104px;top:354px" onclick="show('supplier','n-supplier')">
+    <div class="icon">🤝</div>
+    <div class="label">Supplier Network</div>
+    <div class="sublabel">Real-time collaboration</div>
+  </div>
+
+  <div class="spoke-node c-coral" id="n-quality" style="width:132px;height:72px;left:400px;top:354px" onclick="show('quality','n-quality')">
+    <div class="icon">✅</div>
+    <div class="label">Quality & Ops</div>
+    <div class="sublabel">Version control · audits</div>
+  </div>
+
+  <div class="spoke-node c-amber" id="n-ai" style="width:148px;height:72px;left:246px;top:420px" onclick="show('ai','n-ai')">
+    <div class="icon">🤖</div>
+    <div class="label">AI & Predictive Analytics</div>
+    <div class="sublabel">Reporting · insights</div>
+  </div>
+</div>
+
+<div class="panel" id="panel">
+  <div class="panel-idle" id="idle">← Click any node to see how Specright powers that integration →</div>
+
+  <!-- ERP -->
+  <div class="panel-content" id="erp">
+    <div class="panel-header">
+      <span class="panel-icon">🏭</span>
+      <span class="panel-title">ERP Systems</span>
+      <span class="panel-badge badge-purple">SAP · Oracle · NetSuite · Infor · JD Edwards</span>
+    </div>
+    <div class="panel-body">
+      ERP systems are built to <strong>execute</strong> — forecasting, purchasing, manufacturing, shipping. But they were never designed to hold the granular, pre-production specification data products actually require. Specright fills that upstream gap, acting as the <strong>foundational data layer beneath your ERP</strong>.
+      <ul>
+        <li>New items flow from ERP into Specright, where they're enriched with material, supplier, and compliance data — then synced back as a complete, validated record.</li>
+        <li><strong>3 out of every 5</strong> Specright integrations involve an ERP. Proven connectors exist for SAP S/4HANA, SAP MDG, NetSuite, Oracle, Infor, JD Edwards, Microsoft Dynamics, and IFS.</li>
+        <li>COOLA integrated Specright directly with their <strong>NetSuite ERP</strong> with limited IT support — no custom development required — and named it their primary source of truth for product data.</li>
+        <li>Eliminates manual re-keying and spreadsheet chaos that causes ERP item records to be incomplete or out of date.</li>
+      </ul>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">COOLA — Beauty / Suncare</div>
+        <div class="cs-quote">"As a lean organization we have limited resources. It was critical we partner with a vendor that could be implemented without IT support, that could also integrate with our NetSuite ERP. Specright delivered that and more."</div>
+        <div class="cs-attr">— Michael Rentz, Procurement Manager</div>
+        <span class="cs-stat">50% reduction in admin burden</span>
+        <span class="cs-stat">NetSuite integrated</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">3/5</div><div class="stat-label">Specright integrations involve an ERP system</div></div>
+      <div class="stat"><div class="stat-num">50%</div><div class="stat-label">Reduction in duplicate specs between systems</div></div>
+      <div class="stat"><div class="stat-num">90%</div><div class="stat-label">Reduced data duplication across systems</div></div>
+    </div>
+  </div>
+
+  <!-- PLM -->
+  <div class="panel-content" id="plm">
+    <div class="panel-header">
+      <span class="panel-icon">🔬</span>
+      <span class="panel-title">PLM / New Product Development</span>
+      <span class="panel-badge badge-purple">Formulas · Ingredients · BOMs · R&D</span>
+    </div>
+    <div class="panel-body">
+      Traditional PLM tools manage products at a high level — rarely at the ingredient, formula, or material specification level that innovation teams actually need. Specright acts as a <strong>spec-first PLM layer</strong>, managing what products are truly made of and accelerating time to market.
+      <ul>
+        <li>Centralizes formulas, ingredients, packaging specs, and BOMs — the DNA-level data that PLM tools often lack or require costly customization to support.</li>
+        <li>Ocean Mist Farms used Specright to centralize and digitize hundreds of new product development requests per year, track progress over time, perform break-even analysis, and ship products faster.</li>
+        <li>AI-driven formulation tools help R&D teams create, optimize, and validate products faster — directly within the platform.</li>
+        <li>Full version history and change tracking so teams always know what changed, when, and why.</li>
+      </ul>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">Ocean Mist Farms — Food & Beverage</div>
+        <div class="cs-quote">"I no longer have to search for information and validate the source — I grab the information I need from Specright and move on with my project."</div>
+        <div class="cs-attr">— Laura Berlanga, Product Innovation & Research Manager</div>
+        <span class="cs-stat">Faster time to market</span>
+        <span class="cs-stat">ROI tracking enabled</span>
+        <span class="cs-stat">Single source of truth</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">10%</div><div class="stat-label">Faster new product introduction</div></div>
+      <div class="stat"><div class="stat-num">10%</div><div class="stat-label">Faster reformulations for new market demands</div></div>
+      <div class="stat"><div class="stat-num">5%</div><div class="stat-label">More time spent on innovation vs. data chasing</div></div>
+    </div>
+  </div>
+
+  <!-- BI -->
+  <div class="panel-content" id="bi">
+    <div class="panel-header">
+      <span class="panel-icon">📊</span>
+      <span class="panel-title">Business Intelligence & Reporting</span>
+      <span class="panel-badge badge-purple">Dashboards · Analytics · Real-time data</span>
+    </div>
+    <div class="panel-body">
+      BI tools are only as powerful as the data feeding them. When spec data lives in spreadsheets, BI dashboards reflect an incomplete picture. Specright provides the <strong>clean, structured, real-time foundation</strong> that makes every downstream report trustworthy.
+      <ul>
+        <li>Ancient Nutrition replaced monthly Excel pivot tables with <strong>real-time dashboards</strong> — enabling their quality team to spot non-conformance trends as they happen, not weeks later.</li>
+        <li>COOLA's sales team can now generate <strong>customized reports at the click of a button</strong> — tailored per retail account — instead of manually compiling data on request.</li>
+        <li>Taylor Farms reduced inspection reporting from <strong>4–6 hours to instant</strong> with Specright dashboards, across 20 plants and 4,000+ specifications.</li>
+        <li>Structured data flows via API to existing BI platforms — so your Tableau, Power BI, or SAP Analytics investment gets dramatically better inputs.</li>
+      </ul>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">Ancient Nutrition — Health & Supplements</div>
+        <div class="cs-quote">"Instead of waiting until the end of the month trying to do pivot charts, we can build reports to look at real-time data. It's given us a lot of insight, especially when we have a specific area we need to watch for."</div>
+        <div class="cs-attr">— Tracey DeBee, Quality Manager</div>
+        <span class="cs-stat">65% fewer non-conformances</span>
+      </div>
+      <div class="cs-card">
+        <div class="cs-company">Taylor Farms — Food & Beverage</div>
+        <div class="cs-quote">"Inspection reporting which used to take 4–6 hours is now available instantly and accurately within dashboards."</div>
+        <div class="cs-attr">— Andrew Kesler, Corporate Director</div>
+        <span class="cs-stat">Instant reporting</span>
+        <span class="cs-stat">65%+ compliance increase</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">4–6 hrs</div><div class="stat-label">Reporting time cut to instant (Taylor Farms)</div></div>
+      <div class="stat"><div class="stat-num">40%</div><div class="stat-label">Increased visibility into sustainability metrics</div></div>
+      <div class="stat"><div class="stat-num">50%</div><div class="stat-label">Improved visibility into supplier documents</div></div>
+    </div>
+  </div>
+
+  <!-- EPR -->
+  <div class="panel-content" id="epr">
+    <div class="panel-header">
+      <span class="panel-icon">🌿</span>
+      <span class="panel-title">Sustainability & EPR Reporting</span>
+      <span class="panel-badge badge-green">Lorax EPI · Trayak COMPASS · SB-54 · EPR</span>
+    </div>
+    <div class="panel-body">
+      With <strong>139+ EPR laws and counting</strong>, sustainable packaging compliance is no longer optional. Specright gives companies the organized, accurate packaging data they need to report on time — and avoid costly fines.
+      <ul>
+        <li>A leading automotive retailer with <strong>100,000+ SKUs</strong> had no existing system of record for packaging data. Using Specright + Lorax EPI, they collected data for 53,000 SKUs for Oregon EPR (92% coverage in 2 months) and 103,000 SKUs for Colorado EPR ahead of deadline.</li>
+        <li><strong>Strategic partnership with Lorax EPI</strong> embeds regulatory intelligence directly into packaging specs — so teams assess recyclability and compliance at design time, not just at reporting time.</li>
+        <li><strong>Trayak COMPASS integration</strong> enables one-click Life Cycle Assessments using data already in Specright.</li>
+        <li>Specright founded the <strong>Sustainable Packaging Data Council</strong>, publishing EPR reporting templates for Oregon, California, and Colorado.</li>
+      </ul>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">Leading Automotive Retailer — Retail</div>
+        <div class="cs-quote">Starting from scratch with no system of record, the retailer collected packaging data for 103,000 SKUs with 83%+ coverage for Colorado EPR — ahead of schedule. Oregon reporting was delivered on time.</div>
+        <div class="cs-attr">— Specright Case Study, 2025</div>
+        <span class="cs-stat">92% coverage in 2 months</span>
+        <span class="cs-stat">103K SKUs collected</span>
+        <span class="cs-stat">On-time compliance</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">139+</div><div class="stat-label">EPR laws globally and growing</div></div>
+      <div class="stat"><div class="stat-num">30%</div><div class="stat-label">Faster preparation of regulatory audits</div></div>
+      <div class="stat"><div class="stat-num">15%</div><div class="stat-label">Reduction in non-sustainable packaging usage</div></div>
+    </div>
+  </div>
+
+  <!-- Formulation -->
+  <div class="panel-content" id="compliance">
+    <div class="panel-header">
+      <span class="panel-icon">🧪</span>
+      <span class="panel-title">Formulation & Nutrition Facts Panels</span>
+      <span class="panel-badge badge-green">R&D Workbench · AI · Food & Bev · Supplements</span>
+    </div>
+    <div class="panel-body">
+      Specright's <strong>AI-native R&D Workbench</strong> transforms formulation from a slow, manual, spreadsheet-driven process into a fast, compliant, and connected workflow — from idea to label. Every formula is tied directly to spec data, so changes cascade instantly across all linked products.
+      <ul>
+        <li><strong>AI-driven formula creation:</strong> Create new formulas from natural language prompts, reverse-engineer competitor products, optimize existing recipes with AI-led ingredient substitutions, and auto-generate FDA-compliant Nutrition Facts Panels — cutting label creation time by up to 90%.</li>
+        <li><strong>Many-to-many architecture:</strong> A single ingredient change is instantly reflected across every formula and finished good it touches — eliminating manual updates, reducing errors, and accelerating time to market.</li>
+        <li><strong>Allergen & claims rollups:</strong> Automated allergen inheritance and claim logic flows across ingredients, formulas, and finished goods — reducing risk and ensuring accurate labeling at scale.</li>
+        <li><strong>Real-time regulatory validation:</strong> Claims and nutrient content are validated against FDA, Health Canada, and USDA regulations before production. Instant alerts flag products needing reformulation or relabeling.</li>
+        <li><strong>Batch Calculator & cost management:</strong> Scale formulas instantly across batch sizes with automated quantity calculations, unit conversions, and integrated costing tools that estimate total product cost from recipe compositions.</li>
+        <li>Purpose-built industry workbenches for <strong>Food & Beverage</strong> (real-time nutrition, allergen management, FDA labeling), <strong>Personal Care</strong> (INCI management, region-specific labeling), and <strong>Supplements</strong> (Supplement Facts validation, structure/function claims) — coming soon.</li>
+      </ul>
+      <em>"Expanding our partnership with Specright to manage specification data across the entire product lifecycle sets us up for success in enhancing and developing innovative products, while also ensuring our workforce is more efficient." — Andy Norman, CIO, Bob Evans Farms</em>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">R&D Workbench — Beta Results</div>
+        <div class="cs-quote">Specright's AI-driven workbench delivers up to 10x faster formula creation and 60% time savings across the formulation workflow — from ingredient discovery through label generation — based on beta customer feedback.</div>
+        <div class="cs-attr">— Specright R&D Workbench, 2025</div>
+        <span class="cs-stat">10x faster formula creation</span>
+        <span class="cs-stat">60% time savings</span>
+        <span class="cs-stat">90% faster label creation</span>
+      </div>
+      <div class="cs-card">
+        <div class="cs-company">Bob Evans Farms — Food & Beverage</div>
+        <div class="cs-quote">"Expanding our partnership with Specright to manage specification data across the entire product lifecycle sets us up for success in enhancing and developing innovative products, while also ensuring our workforce is more efficient."</div>
+        <div class="cs-attr">— Andy Norman, CIO, Bob Evans Farms</div>
+        <span class="cs-stat">Full PLM lifecycle</span>
+        <span class="cs-stat">Workforce efficiency</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">10x</div><div class="stat-label">Faster formula creation (R&D Workbench beta)</div></div>
+      <div class="stat"><div class="stat-num">90%</div><div class="stat-label">Reduction in NFP label creation time</div></div>
+      <div class="stat"><div class="stat-num">60%</div><div class="stat-label">Overall time savings across formulation workflow</div></div>
+    </div>
+  </div>
+
+  <!-- Supplier -->
+  <div class="panel-content" id="supplier">
+    <div class="panel-header">
+      <span class="panel-icon">🤝</span>
+      <span class="panel-title">Supplier Network & Collaboration</span>
+      <span class="panel-badge badge-coral">Specright Network · Live specs · COAs · NDAs</span>
+    </div>
+    <div class="panel-body">
+      Email is still the dominant supplier communication channel for <strong>85% of companies</strong> — meaning version confusion, attachment chains, and weeks spent chasing data that should be instantly accessible. Specright replaces all of it with a live, permissioned network.
+      <ul>
+        <li>Central Garden & Pet centralized specs from <strong>30 different pallet suppliers</strong> across disparate systems into a single Specright Supplier Network — improving sourcing efficiency and enabling rapid re-sourcing of 68 SKUs in just 3 months when two key suppliers changed.</li>
+        <li>COOLA replaced dozens of daily email requests for packaging data with a centralized Specright platform — reducing inbound information requests by <strong>75%</strong> and freeing their packaging lead to focus on strategy.</li>
+        <li>Suppliers enter specs directly into Specright with granular permission controls — every team works from the same live data, no version confusion.</li>
+        <li>Standardized templates on the Specright Network capture sustainability, packaging, and regulatory data out of the box.</li>
+      </ul>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">Central Garden & Pet — 100+ brands</div>
+        <div class="cs-quote">"Specs are the base — and if it's in the system, it's right. To pull a spec together before, you'd have to go to procurement, quality, operations, maybe engineering — that might take a couple of days. Now anything we need takes about 15 seconds."</div>
+        <div class="cs-attr">— Paul Gray, Director of Quality</div>
+        <span class="cs-stat">15-second spec retrieval</span>
+        <span class="cs-stat">68 SKUs re-sourced in 3 months</span>
+      </div>
+      <div class="cs-card">
+        <div class="cs-company">COOLA — Beauty / Suncare</div>
+        <div class="cs-quote">"Before Specright I was receiving dozens of email requests for information a day. Now I get 25% of that volume and can focus my time on strategic packaging initiatives."</div>
+        <div class="cs-attr">— Blake Chapa, Packaging Lead</div>
+        <span class="cs-stat">75% fewer email requests</span>
+        <span class="cs-stat">50% admin reduction</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">35%</div><div class="stat-label">Increased efficiency in RFQ responses</div></div>
+      <div class="stat"><div class="stat-num">40%</div><div class="stat-label">Fewer rejected shipments</div></div>
+      <div class="stat"><div class="stat-num">50%</div><div class="stat-label">Improved visibility into supplier documents</div></div>
+    </div>
+  </div>
+
+  <!-- Quality -->
+  <div class="panel-content" id="quality">
+    <div class="panel-header">
+      <span class="panel-icon">✅</span>
+      <span class="panel-title">Quality Management & Operations</span>
+      <span class="panel-badge badge-coral">Version Control · QA · Non-conformance · AQLs</span>
+    </div>
+    <div class="panel-body">
+      <strong>61% of teams cite data accuracy as their #1 challenge</strong> — up 14 points in two years. Version control issues impact operations "frequently" for 18% of companies. The downstream cost isn't just rework — it's quality failures, recalls, and brand damage.
+      <ul>
+        <li>Taylor Farms scaled from 6 to <strong>20 plants and 4,000+ specifications</strong> without adding a single dedicated resource — avoiding the need to hire 15 full-time staff (28,800 hours of annual work).</li>
+        <li>Ancient Nutrition reduced broken-seal non-conformances from <strong>700 down to 200–250 in just 10 months</strong> using Specright dashboards to trace root causes to specific suppliers in real time.</li>
+        <li>Central Garden & Pet runs product inspections globally on tablets, calculating AQLs and generating corrective actions sent directly to suppliers — all tied back to the live spec record.</li>
+        <li>Every spec change is version-controlled and timestamped — teams always know which version was used for any production run.</li>
+      </ul>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">Taylor Farms — Food & Beverage</div>
+        <div class="cs-quote">"Specright is a huge time and sanity saver. We now have one version of the truth that is far more reliable than the old way of doing things."</div>
+        <div class="cs-attr">— Andrew Kesler, Corporate Director, Supplier Food Safety</div>
+        <span class="cs-stat">20 plants managed</span>
+        <span class="cs-stat">15 FTE hires avoided</span>
+        <span class="cs-stat">65%+ compliance lift</span>
+      </div>
+      <div class="cs-card">
+        <div class="cs-company">Ancient Nutrition — Health Supplements</div>
+        <div class="cs-quote">"Having broken-seal data in real-time and being able to link complaints to a specific supplier at the time they were created really helped us dive in and find the root cause."</div>
+        <div class="cs-attr">— Tracey DeBee, Quality Manager</div>
+        <span class="cs-stat">700 → 250 non-conformances</span>
+        <span class="cs-stat">65% reduction in 10 months</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">65%</div><div class="stat-label">Reduction in non-conformance issues (Ancient Nutrition)</div></div>
+      <div class="stat"><div class="stat-num">40%</div><div class="stat-label">Fewer rejected shipments</div></div>
+      <div class="stat"><div class="stat-num">30%</div><div class="stat-label">Reduced risk of product recalls</div></div>
+    </div>
+  </div>
+
+  <!-- AI -->
+  <div class="panel-content" id="ai">
+    <div class="panel-header">
+      <span class="panel-icon">🤖</span>
+      <span class="panel-title">AI & Predictive Analytics</span>
+      <span class="panel-badge badge-amber">Reporting · Data Entry · Formulation · IDP</span>
+    </div>
+    <div class="panel-body">
+      <strong>93% of companies are not yet using AI in their data management strategy</strong> — but the top three use cases they want to enable are automated reporting, intelligent data entry, and predictive analytics. All three require clean, structured spec data as their foundation. That's exactly what Specright provides.
+      <ul>
+        <li>Gartner estimates poor data costs large organizations an average of <strong>$9.5M+ per year</strong>. Specright directly reduces that exposure by ensuring spec data is accurate, current, and centralized.</li>
+        <li>Specright's <strong>AI-driven formulation tools</strong> help R&D teams create, optimize, and validate new products faster — reducing iteration cycles without leaving the platform.</li>
+        <li><strong>Intelligent Document Processing (IDP)</strong> automatically extracts spec data from supplier PDFs — recognized by Gartner as a differentiating capability.</li>
+        <li>The automotive retailer case study highlights plans to expand into IDP, Supplier Portal automation, and dashboards — all built on the clean data foundation Specright establishes.</li>
+        <li>With standardized, centralized data, predictive analytics for demand forecasting, sustainability modeling, and supplier risk scoring become achievable — not theoretical.</li>
+      </ul>
+    </div>
+    <div class="cs-row">
+      <div class="cs-card">
+        <div class="cs-company">Leading Automotive Retailer — Future State</div>
+        <div class="cs-quote">After achieving EPR compliance, the retailer's next phase includes expanding Specright's automation with IDP, Supplier Portal, and dashboards to enhance efficiency and visibility at scale across 100,000+ SKUs.</div>
+        <div class="cs-attr">— Specright Case Study, 2025</div>
+        <span class="cs-stat">IDP planned</span>
+        <span class="cs-stat">100K+ SKUs</span>
+        <span class="cs-stat">Full automation roadmap</span>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">$9.5M+</div><div class="stat-label">Avg. annual cost of poor data quality (Gartner)</div></div>
+      <div class="stat"><div class="stat-num">93%</div><div class="stat-label">Of companies not yet using AI in data management</div></div>
+      <div class="stat"><div class="stat-num">90%</div><div class="stat-label">Reduced data duplication — cleaner AI training data</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="cta-wrap">
+  <a class="cta-btn" href="https://www.specright.com/request-a-demo/" target="_blank">Request a Demo → specright.com</a>
+</div>
+
+<p class="hint" style="margin-top:12px">Built from Specright customer case studies, the 2025 State of Specification Management Report, and specright.com</p>
+
+<script>
+  let activeNode = null;
+  function show(id, nodeId) {
+    document.getElementById('idle').style.display = 'none';
+    document.querySelectorAll('.panel-content').forEach(el => el.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if (activeNode) document.getElementById(activeNode).classList.remove('active');
+    document.getElementById(nodeId).classList.add('active');
+    activeNode = nodeId;
+    document.getElementById('panel').scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+</script>
+</body>
+</html>
